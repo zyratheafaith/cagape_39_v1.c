@@ -1,0 +1,355 @@
+/*
+Project Title: Typing Speed Records
+Student Name: Zyra Thea Faith Cagape
+Section: BSIT 1A
+Date: December 7, 2026
+Phase 1: Parallel Arrays and Strings
+*/
+
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX_RECORDS 100
+#define NAME_LEN 50
+#define SENTENCE_LEN 200
+
+char studentNames[MAX_RECORDS][NAME_LEN];
+char typedSentences[MAX_RECORDS][SENTENCE_LEN];
+int timeSeconds[MAX_RECORDS];
+
+/* Removes the newline added by fgets. */
+void removeNewline(char text[]) {
+    size_t len = strlen(text);
+    if (len > 0 && text[len - 1] == '\n') {
+        text[len - 1] = '\0';
+    }
+}
+
+/* Reads a non-empty line without allowing text to overflow its array. */
+void readLine(const char prompt[], char destination[], int size) {
+    int ch;
+    do {
+        printf("%s", prompt);
+        if (fgets(destination, size, stdin) == NULL) {
+            destination[0] = '\0';
+            return;
+        }
+        if (strchr(destination, '\n') == NULL) {
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+        }
+        removeNewline(destination);
+        if (strlen(destination) == 0) {
+            printf("Input cannot be empty. Please try again.\n");
+        }
+    } while (strlen(destination) == 0);
+}
+
+/* Converts a student's name to consistent proper case. */
+void formatName(char name[]) {
+    int i, newWord = 1;
+    for (i = 0; name[i] != '\0'; i++) {
+        if (isspace((unsigned char)name[i])) {
+            newWord = 1;
+        } else if (newWord) {
+            name[i] = (char)toupper((unsigned char)name[i]);
+            newWord = 0;
+        } else {
+            name[i] = (char)tolower((unsigned char)name[i]);
+        }
+    }
+}
+
+/* Counts words separated by spaces or other whitespace characters. */
+int countWords(const char sentence[]) {
+    int i, words = 0, insideWord = 0;
+    for (i = 0; sentence[i] != '\0'; i++) {
+        if (isspace((unsigned char)sentence[i])) {
+            insideWord = 0;
+        } else if (!insideWord) {
+            words++;
+            insideWord = 1;
+        }
+    }
+    return words;
+}
+
+/* Computes typing speed in words per minute. */
+double calculateWPM(const char sentence[], int seconds) {
+    if (seconds <= 0) return 0.0;
+    return (double)countWords(sentence) * 60.0 / seconds;
+}
+
+/* Reads and validates a positive time value. */
+int readPositiveTime(void) {
+    char input[30];
+    int seconds, valid;
+    do {
+        readLine("Enter time in seconds: ", input, sizeof(input));
+        valid = sscanf(input, "%d", &seconds);
+        if (valid != 1 || seconds <= 0) {
+            printf("Invalid time. Enter a number greater than zero.\n");
+            seconds = 0;
+        } else {
+            char extra;
+            if (sscanf(input, "%d %c", &seconds, &extra) == 2) {
+                printf("Please enter numbers only.\n");
+                seconds = 0;
+            }
+        }
+    } while (seconds <= 0);
+    return seconds;
+}
+
+/* Displays one record. */
+void displayOne(int index) {
+    printf("%-4d %-22s %-35.35s %-10d %8.2f\n",
+           index + 1, studentNames[index], typedSentences[index],
+           timeSeconds[index],
+           calculateWPM(typedSentences[index], timeSeconds[index]));
+}
+
+/* Adds a new record at the end of the parallel arrays. */
+void addRecord(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+               int times[], int count) {
+    if (count >= MAX_RECORDS) {
+        printf("The record list is full.\n");
+        return;
+    }
+    readLine("Enter student name: ", names[count], NAME_LEN);
+    formatName(names[count]);
+    readLine("Enter typed sentence: ", sentences[count], SENTENCE_LEN);
+    times[count] = readPositiveTime();
+    printf("Record added successfully.\n");
+}
+
+/* Displays all saved records in aligned columns. */
+void displayRecords(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                    int times[], int count) {
+    int i;
+    if (count == 0) {
+        printf("No records available.\n");
+        return;
+    }
+    printf("\n%-4s %-22s %-35s %-10s %8s\n",
+           "No.", "Student", "Typed Sentence", "Seconds", "WPM");
+    printf("-------------------------------------------------------------------------------\n");
+    for (i = 0; i < count; i++) displayOne(i);
+}
+
+/* Updates the selected record. */
+void updateRecord(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                  int times[], int count) {
+    char input[30];
+    int position, choice;
+    if (count == 0) {
+        printf("No records to update.\n");
+        return;
+    }
+    displayRecords(names, sentences, times, count);
+    readLine("Enter record number to update: ", input, sizeof(input));
+    if (sscanf(input, "%d", &position) != 1 || position < 1 || position > count) {
+        printf("Invalid record number.\n");
+        return;
+    }
+    position--;
+    printf("1. Student name\n2. Typed sentence\n3. Time in seconds\n");
+    readLine("Choose field to update: ", input, sizeof(input));
+    if (sscanf(input, "%d", &choice) != 1) choice = 0;
+
+    if (choice == 1) {
+        readLine("Enter new student name: ", names[position], NAME_LEN);
+        formatName(names[position]);
+    } else if (choice == 2) {
+        readLine("Enter new typed sentence: ", sentences[position], SENTENCE_LEN);
+    } else if (choice == 3) {
+        times[position] = readPositiveTime();
+    } else {
+        printf("Invalid field choice.\n");
+        return;
+    }
+    printf("Record updated successfully.\n");
+}
+
+/* Deletes a record and shifts the remaining parallel-array values. */
+void deleteRecord(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                  int times[], int *count) {
+    char input[30];
+    int position, i;
+    if (*count == 0) {
+        printf("No records to delete.\n");
+        return;
+    }
+    displayRecords(names, sentences, times, *count);
+    readLine("Enter record number to delete: ", input, sizeof(input));
+    if (sscanf(input, "%d", &position) != 1 || position < 1 || position > *count) {
+        printf("Invalid record number.\n");
+        return;
+    }
+    position--;
+    for (i = position; i < *count - 1; i++) {
+        strcpy(names[i], names[i + 1]);
+        strcpy(sentences[i], sentences[i + 1]);
+        times[i] = times[i + 1];
+    }
+    (*count)--;
+    printf("Record deleted successfully.\n");
+}
+
+/* Searches student names without considering uppercase or lowercase letters. */
+void searchRecord(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                  int times[], int count) {
+    char keyword[NAME_LEN];
+    int i, j, found = 0;
+    readLine("Enter student name or part of name to search: ", keyword, NAME_LEN);
+
+    printf("\nSearch results:\n");
+    printf("%-4s %-22s %-35s %-10s %8s\n",
+           "No.", "Student", "Typed Sentence", "Seconds", "WPM");
+    for (i = 0; i < count; i++) {
+        for (j = 0; names[i][j] != '\0' && keyword[j] != '\0'; j++) {
+            if (tolower((unsigned char)names[i][j]) !=
+                tolower((unsigned char)keyword[j])) break;
+        }
+        if (keyword[j] == '\0') {
+            displayOne(i);
+            found = 1;
+        }
+    }
+    if (!found) printf("No matching student found.\n");
+}
+
+/* Sorts all parallel arrays together by student name (A-Z). */
+void sortByName(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                int times[], int count) {
+    int i, j, tempTime;
+    char tempName[NAME_LEN], tempSentence[SENTENCE_LEN];
+    for (i = 0; i < count - 1; i++) {
+        for (j = 0; j < count - i - 1; j++) {
+            if (strcmp(names[j], names[j + 1]) > 0) {
+                strcpy(tempName, names[j]);
+                strcpy(names[j], names[j + 1]);
+                strcpy(names[j + 1], tempName);
+
+                strcpy(tempSentence, sentences[j]);
+                strcpy(sentences[j], sentences[j + 1]);
+                strcpy(sentences[j + 1], tempSentence);
+
+                tempTime = times[j];
+                times[j] = times[j + 1];
+                times[j + 1] = tempTime;
+            }
+        }
+    }
+    printf("Records sorted by student name (A-Z).\n");
+}
+
+/* Sorts all parallel arrays together by time, from fastest to slowest. */
+void sortByTime(char names[][NAME_LEN], char sentences[][SENTENCE_LEN],
+                int times[], int count) {
+    int i, j, tempTime;
+    char tempName[NAME_LEN], tempSentence[SENTENCE_LEN];
+    for (i = 0; i < count - 1; i++) {
+        for (j = 0; j < count - i - 1; j++) {
+            if (times[j] > times[j + 1]) {
+                tempTime = times[j];
+                times[j] = times[j + 1];
+                times[j + 1] = tempTime;
+
+                strcpy(tempName, names[j]);
+                strcpy(names[j], names[j + 1]);
+                strcpy(names[j + 1], tempName);
+
+                strcpy(tempSentence, sentences[j]);
+                strcpy(sentences[j], sentences[j + 1]);
+                strcpy(sentences[j + 1], tempSentence);
+            }
+        }
+    }
+    printf("Records sorted by time (lowest seconds first).\n");
+}
+
+/* Shows the main menu. */
+void showMenu(void) {
+    printf("\n========== TYPING SPEED RECORDS ==========\n");
+    printf("1. Add Record\n");
+    printf("2. Display All Records\n");
+    printf("3. Update Record\n");
+    printf("4. Delete Record\n");
+    printf("5. Search Student\n");
+    printf("6. Sort by Student Name (A-Z)\n");
+    printf("7. Sort by Time (Fastest First)\n");
+    printf("8. Exit\n");
+}
+
+/* Loads five sample records when the program starts. */
+void loadSamples(int *count) {
+    strcpy(studentNames[0], "Ana Cruz");
+    strcpy(typedSentences[0], "Practice makes progress every day.");
+    timeSeconds[0] = 20;
+
+    strcpy(studentNames[1], "Ben Santos");
+    strcpy(typedSentences[1], "Learning to type takes patience.");
+    timeSeconds[1] = 25;
+
+    strcpy(studentNames[2], "Carlo Reyes");
+    strcpy(typedSentences[2], "Technology helps people communicate.");
+    timeSeconds[2] = 22;
+
+    strcpy(studentNames[3], "Dina Lopez");
+    strcpy(typedSentences[3], "Accuracy is important when typing.");
+    timeSeconds[3] = 18;
+
+    strcpy(studentNames[4], "Eric Garcia");
+    strcpy(typedSentences[4], "Small improvements lead to better skills.");
+    timeSeconds[4] = 30;
+
+    *count = 5;
+}
+
+int main(void) {
+    int count = 0, choice = 0;
+    char input[30];
+
+    loadSamples(&count);
+    do {
+        showMenu();
+        readLine("Enter your choice: ", input, sizeof(input));
+        if (sscanf(input, "%d", &choice) != 1) choice = 0;
+
+        switch (choice) {
+            case 1:
+                addRecord(studentNames, typedSentences, timeSeconds, count);
+                if (count < MAX_RECORDS &&
+                    strlen(studentNames[count]) > 0 &&
+                    strlen(typedSentences[count]) > 0) count++;
+                break;
+            case 2:
+                displayRecords(studentNames, typedSentences, timeSeconds, count);
+                break;
+            case 3:
+                updateRecord(studentNames, typedSentences, timeSeconds, count);
+                break;
+            case 4:
+                deleteRecord(studentNames, typedSentences, timeSeconds, &count);
+                break;
+            case 5:
+                if (count == 0) printf("No records available.\n");
+                else searchRecord(studentNames, typedSentences, timeSeconds, count);
+                break;
+            case 6:
+                sortByName(studentNames, typedSentences, timeSeconds, count);
+                break;
+            case 7:
+                sortByTime(studentNames, typedSentences, timeSeconds, count);
+                break;
+            case 8:
+                printf("Thank you for using Typing Speed Records!\n");
+                break;
+            default:
+                printf("Invalid menu choice. Please select 1 to 8.\n");
+        }
+    } while (choice != 8);
+
+    return 0;
+}
